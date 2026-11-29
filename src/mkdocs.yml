@@ -2,9 +2,9 @@ site_name: НАШИ СМОТРЯШКИ
 site_description: то что мы уже смотрели 
 
 extra_css:
-  - assets/stylesheets/library.css
+  - assets/stylesheets/library.css?v=5
 extra_javascript:
-  - assets/javascripts/library.js
+  - assets/javascripts/library.js?v=5
 
 site_dir: ../docs
 
@@ -12,25 +12,18 @@ theme:
   name: material
   language: ru
   palette:
-    # Светлая тема
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
+    - scheme: default
       primary: indigo
-      accent: indigo
       toggle:
         icon: material/brightness-7
         name: Переключить на темную тему
-    # Темная тема
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
+    - scheme: slate
       primary: indigo
-      accent: indigo
       toggle:
         icon: material/brightness-4
         name: Переключить на светлую тему
   features:
-    - navigation.instant
-    - navigation.tracking
+    - navigation.tabs
     - navigation.top
     - search.suggest
     - search.highlight
