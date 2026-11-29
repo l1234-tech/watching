@@ -1,6 +1,11 @@
 site_name: НАШИ СМОТРЯШКИ
 site_description: то что мы уже смотрели 
 
+extra_css:
+  - assets/stylesheets/library.css
+extra_javascript:
+  - assets/javascripts/library.js
+
 site_dir: ../docs
 
 theme:
