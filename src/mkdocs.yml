@@ -2,9 +2,9 @@ site_name: НАШИ СМОТРЯШКИ
 site_description: то что мы уже смотрели 
 
 extra_css:
-  - assets/stylesheets/library.css?v=5
+  - assets/stylesheets/library.css?v=6
 extra_javascript:
-  - assets/javascripts/library.js?v=5
+  - assets/javascripts/library.js?v=6
 
 site_dir: ../docs
 

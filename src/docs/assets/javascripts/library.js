@@ -32,6 +32,8 @@
     const response=await fetch(url);if(!response.ok)throw new Error('Не удалось найти постер');
     const data=await response.json(),page=Object.values(data.query?.pages||{})[0],thumb=page?.thumbnail?.source;
     if(thumb){cache[q]=thumb;localStorage.setItem(posterKey,JSON.stringify(cache));return thumb;}
+    const fallback=`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=700&format=json&origin=*`;
+    const alternate=await fetch(fallback);if(alternate.ok){const result=await alternate.json(),candidate=Object.values(result.query?.pages||{}).find(p=>p.thumbnail?.source)?.thumbnail?.source;if(candidate){cache[q]=candidate;localStorage.setItem(posterKey,JSON.stringify(cache));return candidate;}}
     return '';
   }
   let observer;
@@ -58,9 +60,11 @@
       <section class="library-section"><div class="section-heading"><div><p class="eyebrow">ЛИСТАЙТЕ И ВЫБИРАЙТЕ</p><h2>Наша коллекция</h2></div><div class="library-actions"><button class="action quiet" id="export">Экспорт</button><button class="action quiet" id="import">Импорт</button><input id="file" type="file" accept="application/json" hidden></div></div>
       <div class="library-tools"><label class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Найти фильм или сериал…" value="${esc(query)}"></label><div class="filters">${Object.entries(names).map(([k,v])=>`<button class="filter ${filter===k?'active':''}" data-filter="${k}">${v}${k==='all'?`<span>${items.length}</span>`:''}</button>`).join('')}</div></div>
       <div class="poster-grid">${list.map(i=>`<article class="poster-card ${i.watched?'is-watched':''}"><div class="poster-wrap"><img loading="lazy" data-poster-id="${esc(i.id)}" src="${i.poster?esc(i.poster):(cache[wikiQuery(i.title)]||placeholder(i.title))}" alt="Постер: ${esc(i.title)}" onerror="this.onerror=null;this.src='${placeholder(i.title)}'"><button class="watch-toggle" data-watch="${esc(i.id)}" aria-label="${i.watched?'Отметить как не просмотренное':'Отметить просмотренным'}">${i.watched?'✓':'○'}</button><button class="edit-item" data-edit="${esc(i.id)}" aria-label="Изменить постер и запись">•••</button>${i.watched?'<span class="watched-tag">ПОСМОТРЕЛИ</span>':''}</div><h3>${esc(i.title)}</h3><p class="card-meta">${names[i.category]} <span>·</span> ${i.year||'год не указан'}</p></article>`).join('')}</div>${list.length?'':'<p class="empty">Ничего не нашлось — попробуйте изменить запрос.</p>'}</section>`;
+    root.querySelectorAll('.poster-card').forEach((card,index)=>{card.dataset.detail=list[index].id;card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',`Подробнее: ${list[index].title}`);card.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.target.closest('button')){e.preventDefault();showDetails(list[index]);}});});
     root.querySelector('#search').addEventListener('input',e=>{query=e.target.value;const pos=e.target.selectionStart;render();const input=root.querySelector('#search');input.focus();input.setSelectionRange(pos,pos);});
     if(!root.dataset.actionsBound){root.dataset.actionsBound='true';root.addEventListener('click',e=>{
       const filterButton=e.target.closest('[data-filter]');if(filterButton){filter=filterButton.dataset.filter;render();return;}
+      const detailCard=e.target.closest('[data-detail]');if(detailCard&&!e.target.closest('button')){const item=items.find(x=>x.id===detailCard.dataset.detail);if(item)showDetails(item);return;}
       const watchButton=e.target.closest('[data-watch]');if(watchButton){const item=items.find(x=>x.id===watchButton.dataset.watch);if(item){item.watched=!item.watched;persist();render();}return;}
       const editButton=e.target.closest('[data-edit]');if(editButton){const item=items.find(x=>x.id===editButton.dataset.edit);if(item)edit(item);return;}
       if(e.target.closest('#add'))edit({id:newId(),title:'',category:filter==='all'?'films':filter,watched:false,year:null,poster:''},true);
@@ -69,6 +73,13 @@
     });}
     root.querySelector('#file').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw 0;items=data.map(i=>({id:i.id||newId(),title:String(i.title||''),category:names[i.category]?i.category:'films',watched:!!i.watched,year:i.year?Number(i.year):null,poster:String(i.poster||'')})).filter(i=>i.title);persist();render();}catch{alert('Не удалось прочитать файл списка.');}};
     loadPosters();
+  }
+  async function showDetails(item){
+    const dialog=document.createElement('dialog');dialog.className='detail-dialog';
+    const labels={films:'Фильм',series:'Сериал и шоу',cartoons:'Мультфильм',anime:'Аниме'};
+    dialog.innerHTML=`<button class="detail-close" aria-label="Закрыть">×</button><img class="detail-poster" src="${esc(item.poster||cache[wikiQuery(item.title)]||placeholder(item.title))}" alt=""><div class="detail-copy"><p class="eyebrow">${labels[item.category]||'В коллекции'}</p><h2>${esc(item.title)}</h2><p class="detail-meta">${item.year||'Год не указан'} <span>·</span> ${item.watched?'Просмотрено':'В планах'}</p><p class="detail-description" aria-live="polite">Загружаем описание…</p><a class="detail-source" target="_blank" rel="noopener noreferrer">Открыть статью в Википедии ↗</a></div>`;
+    document.body.append(dialog);dialog.showModal();dialog.querySelector('.detail-close').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>dialog.remove());
+    try{const q=wikiQuery(item.title),url=`https://ru.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*`,r=await fetch(url),d=await r.json(),page=Object.values(d.query?.pages||{})[0];dialog.querySelector('.detail-description').textContent=page?.extract||'Описание пока не найдено.';if(page?.title)dialog.querySelector('.detail-source').href=`https://ru.wikipedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ','_'))}`;}catch{dialog.querySelector('.detail-description').textContent='Не удалось загрузить описание. Попробуйте позже.';}
   }
   function edit(item,isNew=false){
     const dialog=document.createElement('dialog');dialog.className='edit-dialog';
